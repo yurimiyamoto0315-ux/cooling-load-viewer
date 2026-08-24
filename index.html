@@ -143,16 +143,21 @@
   .chip.all.off .sw{background:#EDEDED;}
   #balRoomChips{margin:6px 0 8px;}
 
-  .chartbox{position:relative; height:400px; margin-top:16px;}
+  .chartbox{position:relative; height:var(--chart-h,400px); width:var(--chart-w,100%); margin:16px auto 0;}
+  .controls input[type=range]{
+    width:92px; height:18px; accent-color:var(--ink); cursor:pointer;
+  }
+  .controls .v{font-size:10px; font-weight:600; color:var(--ink); min-width:18px; font-variant-numeric:tabular-nums;}
   .gridwrap{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:0; margin-top:16px;
-    border-top:1px solid var(--rule); border-left:1px solid var(--rule);}
+    border-top:1px solid var(--rule); border-left:1px solid var(--rule);
+    --mini-h:118px; --mini-fs:10.5px;}
   .mini{border-right:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:16px 18px 12px; cursor:pointer;}
   .mini:hover{background:#FBFBFB;}
-  .mini .t{display:flex; align-items:center; gap:8px; font-size:10.5px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--ink);}
+  .mini .t{display:flex; align-items:center; gap:8px; font-size:var(--mini-fs,10.5px); font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--ink);}
   .mini .t .sw{width:11px; height:11px; flex:none;}
   .mini .t .jp{color:var(--ink3); font-weight:500; letter-spacing:.02em; text-transform:none;}
-  .mini .s{font-size:9.5px; font-weight:500; color:var(--ink3); margin-top:4px; letter-spacing:.05em; text-transform:uppercase;}
-  .mini .cv{position:relative; height:118px; margin-top:10px;}
+  .mini .s{font-size:calc(var(--mini-fs,10.5px) * 0.9); font-weight:500; color:var(--ink3); margin-top:4px; letter-spacing:.05em; text-transform:uppercase;}
+  .mini .cv{position:relative; height:var(--mini-h,118px); margin-top:10px;}
   .chartnote{font-size:9.5px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--ink3); margin-top:16px;}
 
   /* ---- floor band / peak / airflow tables ---- */
@@ -229,7 +234,7 @@
     .kpis{grid-template-columns:repeat(2,1fr);}
     .kpi:nth-child(3){border-left:0; padding-left:0;}
     .kpi:nth-child(1),.kpi:nth-child(2){border-bottom:1px solid var(--rule);}
-    .chartbox{height:310px;}
+    .chartbox{height:var(--chart-h,310px);}
     .air-kpis{grid-template-columns:1fr;}
     .air-kpis .kpi + .kpi{border-left:0; border-top:1px solid var(--rule);}
   }
@@ -349,6 +354,15 @@
             <button data-v="overlay" class="on">Overlay</button>
             <button data-v="diff">Diff</button>
           </div></div>
+        <div class="ctl"><span class="ctl-lbl">Font</span>
+          <input type="range" id="chartFont" min="6" max="24" step="1" value="10">
+          <span class="v num" id="chartFontVal">10</span></div>
+        <div class="ctl"><span class="ctl-lbl">Height</span>
+          <input type="range" id="chartH" min="160" max="720" step="4" value="400">
+          <span class="v num" id="chartHVal">400</span></div>
+        <div class="ctl"><span class="ctl-lbl">Width</span>
+          <input type="range" id="chartW" min="30" max="100" step="1" value="100">
+          <span class="v num" id="chartWVal">100</span></div>
       </div>
       <div class="chips" id="chips"></div>
       <div class="chartbox" id="mainbox"><canvas id="mainChart"></canvas></div>
@@ -538,6 +552,7 @@ let state={mode:"stack",res:"daily",metric:"total",rooms:new Set(),single:null,r
   compareView:"overlay",balZone:"__HOUSE__",balRooms:new Set(),
   balFont:9,balH:220, balW:100, balH1:420, balW1:42, balGap:12, balYMax:null,
   peakFont:12, peakWidth:100, balDensity:false,
+  chartFont:10, chartH:400, chartW:100,
   airHour:-1,airPinned:false,acZone:null,served:new Set(),
   tRoom:26,tSupply:16,pathRise:0,dx:null, ztFan:"high",
   airSystems:[], airSysI:0};
@@ -1724,6 +1739,9 @@ function savePrefs(){
       balYMax:state.balYMax,
       peakFont:state.peakFont,
       peakWidth:state.peakWidth,
+      chartFont:state.chartFont,
+      chartH:state.chartH,
+      chartW:state.chartW,
       balDensity:!!state.balDensity,
       period:[DATA.daily.dates[state.r0],DATA.daily.dates[state.r1]],
     }));
@@ -1751,6 +1769,9 @@ function applyPrefs(){
   else if(p.balYMax==null)state.balYMax=null;
   if(typeof p.peakFont==="number")state.peakFont=Math.max(9,Math.min(16,p.peakFont));
   if(typeof p.peakWidth==="number")state.peakWidth=Math.max(70,Math.min(100,p.peakWidth));
+  if(typeof p.chartFont==="number")state.chartFont=Math.max(6,Math.min(24,p.chartFont));
+  if(typeof p.chartH==="number")state.chartH=Math.max(160,Math.min(720,p.chartH));
+  if(typeof p.chartW==="number")state.chartW=Math.max(30,Math.min(100,p.chartW));
   if(typeof p.balDensity==="boolean")state.balDensity=p.balDensity;
   if(Array.isArray(p.rooms)&&p.rooms.length){
     const valid=p.rooms.filter(k=>DATA.zones.some(z=>z.key===k));
@@ -1770,6 +1791,7 @@ function applyPrefs(){
   }
   syncBalTools();
   applyPeakStyle();
+  applyChartBoxSize();
 }
 function openAreaModal(){
   const box=$("#areaFields");box.innerHTML="";
@@ -1880,10 +1902,31 @@ function hourIndexMap(dataObj){
   dataObj._hourIdx=m;
   return m;
 }
+function chartFontPx(){ return state.chartFont||10; }
+function applyChartBoxSize(){
+  const w=state.chartW||100, h=state.chartH||400, fs=chartFontPx();
+  const box=$("#mainbox");
+  if(box){
+    box.style.setProperty("--chart-w", w+"%");
+    box.style.setProperty("--chart-h", h+"px");
+    box.style.width=w+"%";
+    box.style.height=h+"px";
+  }
+  const wrap=$("#gridwrap");
+  if(wrap){
+    wrap.style.setProperty("--mini-h", Math.max(72, Math.round(h*118/400))+"px");
+    wrap.style.setProperty("--mini-fs", Math.max(8, fs)+"px");
+  }
+  const fEl=$("#chartFont"), hEl=$("#chartH"), wEl=$("#chartW");
+  if(fEl){ fEl.value=fs; $("#chartFontVal").textContent=fs; }
+  if(hEl){ hEl.value=h; $("#chartHVal").textContent=h; }
+  if(wEl){ wEl.value=w; $("#chartWVal").textContent=w; }
+}
 const baseOpts=(unit)=>{
   const isDensity=unit.indexOf("/m²")>=0;
   const digits=unit==="W"?0:unit==="W/m²"?1:isDensity?2:1;
   const yTitle=unit==="W"?"W":unit==="W/m²"?"W/m²":isDensity?"kWh/m² / DAY":"kWh / DAY";
+  const fs=chartFontPx();
   return {
   responsive:true,maintainAspectRatio:false,animation:{duration:180},
   interaction:{mode:"index",intersect:false},
@@ -1891,7 +1934,7 @@ const baseOpts=(unit)=>{
     legend:{display:false},
     tooltip:{
       backgroundColor:"rgba(50,50,50,.95)",titleColor:"#fff",bodyColor:"#E8E8E8",
-      titleFont:{weight:"600",size:11},bodyFont:{size:11},
+      titleFont:{weight:"600",size:Math.max(10,fs)},bodyFont:{size:Math.max(10,fs)},
       padding:12,cornerRadius:0,boxPadding:5,displayColors:true,boxWidth:9,boxHeight:9,
       callbacks:{label:c=>c.dataset.yAxisID==="oat"
         ? ` ${c.dataset.label}: ${fmt(c.parsed.y,1)} ℃`
@@ -1900,22 +1943,26 @@ const baseOpts=(unit)=>{
   },
   scales:{
     x:{grid:{display:false},border:{color:"#C9C9C9",width:1},
-       ticks:{color:"#9C9C9C",font:{size:10,weight:"500"},maxTicksLimit:14,maxRotation:0}},
+       ticks:{color:"#9C9C9C",font:{size:fs,weight:"500"},maxTicksLimit:14,maxRotation:0}},
     y:{grid:{color:"#F0F0F0"},border:{color:"#C9C9C9",width:1},
-       ticks:{color:"#9C9C9C",font:{size:10,weight:"500"},callback:v=>fmt(v,digits)},
-       title:{display:true,text:yTitle,color:"#B4B4B4",font:{size:9,weight:"600"}}}
+       ticks:{color:"#9C9C9C",font:{size:fs,weight:"500"},callback:v=>fmt(v,digits)},
+       title:{display:true,text:yTitle,color:"#B4B4B4",font:{size:Math.max(8,fs-1),weight:"600"}}}
   }
   };
 };
-const legendOpts={display:true,position:"top",align:"end",
-  labels:{boxWidth:10,boxHeight:10,font:{size:10,weight:"600"},color:"#8C8C8C"}};
+function legendOpts(){
+  const fs=chartFontPx();
+  return {display:true,position:"top",align:"end",
+    labels:{boxWidth:Math.max(8,fs),boxHeight:Math.max(8,fs),font:{size:fs,weight:"600"},color:"#8C8C8C"}};
+}
 
 /* ---- 外気温(OAT)オーバーレイ ---- */
 const OAT_COLOR="#3E5ED0";
 function oatScaleOpt(){
+  const fs=chartFontPx();
   return {oat:{position:"right",grid:{drawOnChartArea:false},border:{color:OAT_COLOR,width:1},
-    ticks:{color:OAT_COLOR,font:{size:10,weight:"500"},callback:v=>fmt(v,0)+"℃"},
-    title:{display:true,text:"OAT ℃",color:OAT_COLOR,font:{size:9,weight:"600"}}}};
+    ticks:{color:OAT_COLOR,font:{size:fs,weight:"500"},callback:v=>fmt(v,0)+"℃"},
+    title:{display:true,text:"OAT ℃",color:OAT_COLOR,font:{size:Math.max(8,fs-1),weight:"600"}}}};
 }
 function oatDataset(data){
   return {label:"OAT 外気温",data,type:"line",yAxisID:"oat",
@@ -2449,6 +2496,7 @@ bindBalTools();
 
 function renderMain(){
   destroyCharts();
+  applyChartBoxSize();
   if(DATA&&DATA.balance)refreshBalance();
   const grid=$("#gridwrap"),box=$("#mainbox"),note=$("#note");
   const isGrid=state.mode==="grid";
@@ -2477,14 +2525,14 @@ function renderMain(){
             {label:labelA,data:a,borderColor:CA,backgroundColor:CA+"18",fill:true,borderWidth:1.8,pointRadius:0,tension:0},
             {label:labelB,data:b,borderColor:CB,backgroundColor:CB+"18",fill:false,borderWidth:1.8,pointRadius:0,tension:0,borderDash:[5,3]},
           ]},
-          options:{...baseOpts("kWh"),plugins:{...baseOpts("kWh").plugins,legend:legendOpts}}
+          options:{...baseOpts("kWh"),plugins:{...baseOpts("kWh").plugins,legend:legendOpts()}}
         });
       }else{
         const diff=a.map((v,i)=>v-b[i]);
         mainChart=new Chart(ctx,{type:"bar",
           data:{labels,datasets:[{label:`${labelA} − ${labelB}`,data:diff,
             backgroundColor:diff.map(v=>v>=0?CA:CB)}]},
-          options:{...baseOpts("kWh"),plugins:{...baseOpts("kWh").plugins,legend:legendOpts}}
+          options:{...baseOpts("kWh"),plugins:{...baseOpts("kWh").plugins,legend:legendOpts()}}
         });
       }
       const sumA=a.reduce((s,v)=>s+v,0), sumB=b.reduce((s,v)=>s+v,0);
@@ -2504,7 +2552,7 @@ function renderMain(){
             {label:labelA,data:a,borderColor:CA,backgroundColor:CA+"18",fill:true,borderWidth:1.6,pointRadius:0,tension:0},
             {label:labelB,data:b,borderColor:CB,backgroundColor:CB+"18",fill:false,borderWidth:1.6,pointRadius:0,tension:0,borderDash:[5,3]},
           ]},
-          options:{...baseOpts("W"),plugins:{...baseOpts("W").plugins,legend:legendOpts}}
+          options:{...baseOpts("W"),plugins:{...baseOpts("W").plugins,legend:legendOpts()}}
         });
         note.textContent=`COMPARE OVERLAY — HOURLY, ${METRIC_EN[metric]} ${METRIC_JP[metric]} · A[${labelA}] vs B[${labelB}]`+(dec?" · PEAK-PRESERVING DECIMATION":"");
       }else{
@@ -2513,7 +2561,7 @@ function renderMain(){
         mainChart=new Chart(ctx,{type:"bar",
           data:{labels,datasets:[{label:`${labelA} − ${labelB}`,data:diff,
             backgroundColor:diff.map(v=>v>=0?CA:CB)}]},
-          options:{...baseOpts("W"),plugins:{...baseOpts("W").plugins,legend:legendOpts}}
+          options:{...baseOpts("W"),plugins:{...baseOpts("W").plugins,legend:legendOpts()}}
         });
         note.textContent=`COMPARE DIFF — HOURLY, ${METRIC_EN[metric]} ${METRIC_JP[metric]} · A[${labelA}] − B[${labelB}]`+(dec?" · PEAK-PRESERVING DECIMATION(絶対値優先)":"");
       }
@@ -2545,7 +2593,7 @@ function renderMain(){
       mainChart=new Chart(ctx,{type:"bar",
         data:{labels,datasets:ds},
         options:{...baseOpts(unitK),
-          plugins:{...baseOpts(unitK).plugins,legend:legendOpts},
+          plugins:{...baseOpts(unitK).plugins,legend:legendOpts()},
           scales:{...baseOpts(unitK).scales,
             x:{...baseOpts(unitK).scales.x,stacked:true},
             y:{...baseOpts(unitK).scales.y,stacked:true},
@@ -2580,7 +2628,7 @@ function renderMain(){
       mainChart=new Chart(ctx,{type:"line",
         data:{labels,datasets:ds},
         options:{...baseOpts(unitW),plugins:{...baseOpts(unitW).plugins,
-          legend:{...legendOpts,labels:{...legendOpts.labels,boxWidth:14,boxHeight:2}}},
+          legend:{...legendOpts(),labels:{...legendOpts().labels,boxWidth:14,boxHeight:2}}},
           scales:{...baseOpts(unitW).scales,...scalesExtra}}
       });
       note.textContent=(isHouse?`家全体 WHOLE HOUSE — HOURLY (ALL ${DATA.zones.length} ZONES合計)`:`${z.en} ${z.jp} — HOURLY`)+noAreaNote
@@ -2676,7 +2724,7 @@ function renderGrid(){
         plugins:{legend:{display:false},tooltip:{enabled:true,backgroundColor:"rgba(50,50,50,.95)",cornerRadius:0,
           callbacks:{label:c=>` ${fmt(c.parsed.y,useD?2:1)} ${useD?unit:"kWh"}`}}},
         scales:{x:{display:false},y:{min:0,max:gmax,grid:{color:"#F4F4F4"},border:{display:false},
-          ticks:{color:"#C4C4C4",font:{size:9},maxTicksLimit:3}}}}
+          ticks:{color:"#C4C4C4",font:{size:Math.max(7,chartFontPx()-1)},maxTicksLimit:3}}}}
     });
     miniCharts.push(c);
     div.addEventListener("click",()=>{state.single=z.key;setMode("single");});
@@ -3037,6 +3085,15 @@ $("#peakFont").addEventListener("input",()=>{
 });
 $("#peakWidth").addEventListener("input",()=>{
   state.peakWidth=+$("#peakWidth").value; applyPeakStyle(); savePrefs();
+});
+$("#chartFont").addEventListener("input",()=>{
+  state.chartFont=+$("#chartFont").value; if(DATA)renderMain(); savePrefs();
+});
+$("#chartH").addEventListener("input",()=>{
+  state.chartH=+$("#chartH").value; if(DATA)renderMain(); savePrefs();
+});
+$("#chartW").addEventListener("input",()=>{
+  state.chartW=+$("#chartW").value; if(DATA)renderMain(); savePrefs();
 });
 $("#airCopy").addEventListener("click",e=>copyTableTsv("#airTable",["#airKpis","#airNote"],e.currentTarget));
 $("#airGraphCopy").addEventListener("click",copyAirGraphImage);
