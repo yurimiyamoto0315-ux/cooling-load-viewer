@@ -1,15 +1,14 @@
-# Cooling Load Viewer
+﻿# Cooling Load Viewer
 
-EnergyPlus の `eplusout.sql` / CSV をドロップして、冷房負荷・ゾーンピーク・熱収支・全館空調の供給風量を見る単一 HTML ツールです。
+EnergyPlus の `eplusout.sql` / CSV をドロップして、冷房負荷の時系列・室別ピーク・熱収支・全館空調の系統を見るツールです。
 
-- 住戸ピークと各室ピーク、同時負荷率、期間 kWh
-- Heat Balance (日射・貫流・内部発熱・換気)
-- AC 1台 / 2台の系統図と分配風量 (Tsupply は負荷から自動計算)
+GitHub Pages: https://yurimiyamoto0315-ux.github.io/cooling-load-viewer/
+
+- 期間合計・顕熱/潜熱・時別ピーク・最大日積算
+- Heat Balance（取得 / 損失の積み上げ、Peak Hour、Peak Day 24h）
+- 供給空気の系統図（Tsupply は顕熱から自動計算）
+- Chart.js と sql.js は CDN から読み込みます
 
 ## 使い方
 
-公開ページを開くか、`index.html` をブラウザで開きます。SQL をドロップすると解析が始まります。
-
-公開ページ: https://yurimiyamoto0315-ux.github.io/cooling-load-viewer/
-
-Chart.js と sql.js は CDN から読みます。
+ページを開くとバンドル済みの抽出データが読み込まれます。別ケースは `eplusout.sql` をドロップしてください。
